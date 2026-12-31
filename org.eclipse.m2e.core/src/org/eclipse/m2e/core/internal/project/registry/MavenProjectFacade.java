@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.CoreException;
@@ -38,12 +39,13 @@ import org.eclipse.osgi.util.NLS;
 
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.lifecycle.DefaultLifecycles;
 import org.apache.maven.lifecycle.MavenExecutionPlan;
 import org.apache.maven.lifecycle.internal.LifecycleExecutionPlanCalculator;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.settings.Server;
+import org.apache.maven.settings.Settings;
 
 import org.eclipse.m2e.core.embedder.ArtifactKey;
 import org.eclipse.m2e.core.embedder.ArtifactRef;
@@ -161,8 +163,9 @@ public class MavenProjectFacade implements IMavenProjectFacade, Serializable {
 
     this.finalName = mavenProject.getBuild().getFinalName();
 
-    this.artifactRepositories = toRepositoryReferences(mavenProject.getRemoteArtifactRepositories());
-    this.pluginArtifactRepositories = toRepositoryReferences(mavenProject.getPluginArtifactRepositories());
+    Settings settings = getSettings();
+    this.artifactRepositories = toRepositoryReferences(mavenProject.getRemoteProjectRepositories(), settings);
+    this.pluginArtifactRepositories = toRepositoryReferences(mavenProject.getRemotePluginRepositories(), settings);
 
     timestamp = new long[ProjectRegistryManager.METADATA_PATH.size() + 1];
     IProject project = getProject();
@@ -174,9 +177,29 @@ public class MavenProjectFacade implements IMavenProjectFacade, Serializable {
     timestamp[timestamp.length - 1] = getModificationStamp(pom);
   }
 
-  private Set<ArtifactRepositoryRef> toRepositoryReferences(List<ArtifactRepository> artifactRepositories) {
-    return artifactRepositories.stream().map(r -> {
-      String username = r.getAuthentication() != null ? r.getAuthentication().getUsername() : null;
+  private Settings getSettings() {
+    if(manager == null || manager.maven == null) {
+      return null;
+    }
+    try {
+      return manager.maven.getSettings();
+    } catch(CoreException ex) {
+      return null;
+    }
+  }
+
+  private static Set<ArtifactRepositoryRef> toRepositoryReferences(List<RemoteRepository> repositories,
+      Settings settings) {
+    if(repositories == null) {
+      return new LinkedHashSet<>();
+    }
+    return repositories.stream().map(r -> {
+      String username = null;
+      if(r.getAuthentication() != null && settings != null) {
+        // Like Maven, the authentication of a repository is derived from the server with the same id
+        Server server = settings.getServer(r.getId());
+        username = server != null ? server.getUsername() : null;
+      }
       return new ArtifactRepositoryRef(r.getId(), r.getUrl(), username);
     }).collect(Collectors.toCollection(LinkedHashSet::new));
   }

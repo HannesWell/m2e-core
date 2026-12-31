@@ -43,7 +43,6 @@ import java.util.stream.IntStream;
 
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.DefaultArtifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.MavenExecutionPlan;
 import org.apache.maven.model.Organization;
@@ -664,8 +663,6 @@ public abstract class AbstractMavenArchiverConfigurator extends AbstractProjectC
 		}
 		Set<Artifact> newArtifacts = new LinkedHashSet<>(artifacts.size());
 
-		ArtifactRepository localRepo = MavenPlugin.getMaven().getLocalRepository();
-
 		for (Artifact a : artifacts) {
 			Artifact artifact;
 			if (a.getFile().isDirectory() || "pom.xml".equals(a.getFile().getName())) {
@@ -675,7 +672,7 @@ public abstract class AbstractMavenArchiverConfigurator extends AbstractProjectC
 				// entry in the Manifest
 				artifact = new DefaultArtifact(a.getGroupId(), a.getArtifactId(), a.getVersion(), a.getScope(),
 						a.getType(), a.getClassifier(), a.getArtifactHandler());
-				artifact.setFile(fakeFile(localRepo, a));
+				artifact.setFile(fakeFile(a));
 			} else {
 				artifact = a;
 			}
@@ -754,20 +751,39 @@ public abstract class AbstractMavenArchiverConfigurator extends AbstractProjectC
 	 * Generates a temporary file in the system temporary folder for a given
 	 * artifact
 	 * 
-	 * @param localRepo the local repository used to compute the file path
-	 * @param artifact  the artifact to generate a temporary file for
+	 * @param artifact the artifact to generate a temporary file for
 	 * @return a temporary file sitting under
 	 *         ${"java.io.tmpdir"}/fakerepo/${groupid}/{artifactid}/${version}/
 	 * @throws IOException if the file could not be created
 	 */
-	private File fakeFile(ArtifactRepository localRepo, Artifact artifact) throws IOException {
+	private File fakeFile(Artifact artifact) throws IOException {
 		Path fakeRepo = getFakeDir();
-		Path fakeFile = fakeRepo.resolve(localRepo.pathOf(artifact));
+		Path fakeFile = fakeRepo.resolve(pathOf(artifact));
 		Files.createDirectories(fakeFile.getParent());
 		if (!Files.exists(fakeFile)) {
 			Files.createFile(fakeFile);
 		}
 		return fakeFile.toFile();
+	}
+
+	/**
+	 * Returns the path of the given artifact relative to the base directory of a
+	 * repository with default layout.
+	 */
+	private static String pathOf(Artifact artifact) {
+		StringBuilder path = new StringBuilder(128);
+		path.append(artifact.getGroupId().replace('.', '/')).append('/');
+		path.append(artifact.getArtifactId()).append('/');
+		path.append(artifact.getBaseVersion()).append('/');
+		path.append(artifact.getArtifactId()).append('-').append(artifact.getVersion());
+		if (artifact.hasClassifier()) {
+			path.append('-').append(artifact.getClassifier());
+		}
+		String extension = artifact.getArtifactHandler().getExtension();
+		if (extension != null && !extension.isEmpty()) {
+			path.append('.').append(extension);
+		}
+		return path.toString();
 	}
 
 	private Path getFakeDir() throws IOException {

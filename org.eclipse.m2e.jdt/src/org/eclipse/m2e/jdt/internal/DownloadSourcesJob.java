@@ -26,6 +26,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
@@ -39,7 +40,6 @@ import org.eclipse.core.runtime.jobs.ISchedulingRule;
 import org.eclipse.jdt.core.IPackageFragmentRoot;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.project.MavenProject;
 
 import org.eclipse.m2e.core.MavenPlugin;
@@ -225,7 +225,7 @@ class DownloadSourcesJob extends MavenJob implements IBackgroundProcessingQueue 
           toUpdateMavenProjects.add(request.project);
         }
       } else if(request.artifact != null) {
-        List<ArtifactRepository> repositories = maven.getArtifactRepositories();
+        List<RemoteRepository> repositories = maven.getArtifactRepositories();
         Attachments files = downloadAttachments(request.artifact, repositories, request.downloadSources,
             request.downloadJavaDoc, requestMonitor.split(2));
         if(request.fragment == null) {
@@ -247,7 +247,7 @@ class DownloadSourcesJob extends MavenJob implements IBackgroundProcessingQueue 
   private Attachments downloadMaven(IMavenProjectFacade projectFacade, ArtifactKey artifact, boolean downloadSources,
       boolean downloadJavadoc, IProgressMonitor monitor) throws CoreException {
     MavenProject mavenProject = projectFacade.getMavenProject(monitor);
-    List<ArtifactRepository> repositories = mavenProject.getRemoteArtifactRepositories();
+    List<RemoteRepository> repositories = mavenProject.getRemoteProjectRepositories();
     Attachments files = null;
     if(artifact != null) {
       files = downloadAttachments(artifact, repositories, downloadSources, downloadJavadoc, monitor);
@@ -267,7 +267,7 @@ class DownloadSourcesJob extends MavenJob implements IBackgroundProcessingQueue 
    * @return null if no attachment was found, the found attachments otherwise
    * @throws CoreException
    */
-  private Attachments downloadAttachments(ArtifactKey artifact, List<ArtifactRepository> repositories,
+  private Attachments downloadAttachments(ArtifactKey artifact, List<RemoteRepository> repositories,
       boolean downloadSources, boolean downloadJavadoc, IProgressMonitor monitor) throws CoreException {
     if(monitor != null && monitor.isCanceled()) {
       String message = "Downloading of sources/javadocs was canceled"; //$NON-NLS-1$
@@ -304,7 +304,7 @@ class DownloadSourcesJob extends MavenJob implements IBackgroundProcessingQueue 
     return new Attachments(javadoc, source);
   }
 
-  private File download(ArtifactKey artifact, List<ArtifactRepository> repositories, IProgressMonitor monitor)
+  private File download(ArtifactKey artifact, List<RemoteRepository> repositories, IProgressMonitor monitor)
       throws CoreException {
     Artifact resolved = maven.resolve(artifact.groupId(), //
         artifact.artifactId(), //

@@ -62,7 +62,6 @@ import org.codehaus.plexus.PlexusContainer;
 import org.codehaus.plexus.component.composition.CycleDetectedInComponentGraphException;
 import org.codehaus.plexus.component.repository.ComponentDescriptor;
 
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.model.Model;
 import org.apache.maven.wagon.Wagon;
 
@@ -408,9 +407,7 @@ public final class MavenProjectHelpers {
    * Returns the base directory of the local Maven repository.
    */
   public static File getLocalRepository() throws CoreException {
-    @SuppressWarnings("deprecation")
-    ArtifactRepository localRepository = MavenPlugin.getMaven().getLocalRepository();
-    return new File(localRepository.getBasedir());
+    return new File(MavenPlugin.getMaven().getLocalRepositoryPath());
   }
 
   /**

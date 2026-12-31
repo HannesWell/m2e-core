@@ -98,7 +98,7 @@ public class MavenProjectTestExtension implements BeforeEachCallback, AfterEachC
       mavenConfiguration.setUserSettingsFile(settings.getAbsolutePath());
     }
 
-    assertNotNull(MavenPlugin.getMaven().getLocalRepository(), "Cannot determine local repository path");
+    assertNotNull(MavenPlugin.getMaven().getLocalRepositoryPath(), "Cannot determine local repository path");
 
     // make sure all tests use default metadata by default
     LifecycleMappingFactory.setUseDefaultLifecycleMappingMetadataSource(true);

@@ -33,14 +33,12 @@ import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.IPath;
 
-import org.apache.maven.repository.LocalArtifactRepository;
-
 import org.eclipse.m2e.core.MavenPlugin;
 import org.eclipse.m2e.core.embedder.ArtifactKey;
 import org.eclipse.m2e.core.project.IWorkspaceClassifierResolver;
 
 
-public final class EclipseWorkspaceArtifactRepository extends LocalArtifactRepository implements WorkspaceReader {
+public final class EclipseWorkspaceArtifactRepository implements WorkspaceReader {
   private static final String POM_EXTENSION = "pom"; //$NON-NLS-1$
 
   private static final GenericVersionScheme versionScheme = new GenericVersionScheme();
@@ -141,24 +139,6 @@ public final class EclipseWorkspaceArtifactRepository extends LocalArtifactRepos
         artifact.getClassifier(), artifact.getExtension());
   }
 
-  @Override
-  public org.apache.maven.artifact.Artifact find(org.apache.maven.artifact.Artifact artifact) {
-    File file = resolveAsEclipseProject(artifact.getGroupId(), artifact.getArtifactId(), artifact.getBaseVersion(),
-        artifact.getClassifier(), artifact.getType());
-
-    if(file != null) {
-      artifact.setFile(file);
-      artifact.setResolved(true);
-    }
-
-    return artifact;
-  }
-
-  @Override
-  public boolean hasLocalMetadata() {
-    return false; // XXX
-  }
-
   public interface Disabled extends AutoCloseable {
     @Override
     void close();
@@ -186,11 +166,6 @@ public final class EclipseWorkspaceArtifactRepository extends LocalArtifactRepos
 
   @Override
   public List<String> findVersions(Artifact artifact) {
-    return findVersions(artifact.getGroupId(), artifact.getArtifactId());
-  }
-
-  @Override
-  public List<String> findVersions(org.apache.maven.artifact.Artifact artifact) {
     return findVersions(artifact.getGroupId(), artifact.getArtifactId());
   }
 

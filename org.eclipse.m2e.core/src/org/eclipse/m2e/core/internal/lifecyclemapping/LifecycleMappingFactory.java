@@ -51,6 +51,7 @@ import org.osgi.framework.FrameworkUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IConfigurationElement;
@@ -67,7 +68,6 @@ import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.versioning.ComparableVersion;
 import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 import org.apache.maven.artifact.versioning.InvalidVersionSpecificationException;
@@ -288,7 +288,7 @@ public class LifecycleMappingFactory {
 
     List<MappingMetadataSource> metadataSources = new ArrayList<>();
     for(LifecycleMappingMetadataSource source : getMavenPluginEmbeddedMetadataSources(mojoExecutions,
-        mavenProject.getPluginArtifactRepositories(), monitor)) {
+        mavenProject.getRemotePluginRepositories(), monitor)) {
       metadataSources.add(new SimpleMappingMetadataSource(source));
     }
     metadataSourcesMap.put("mavenPluginEmbeddedMetadataSources", metadataSources);
@@ -402,7 +402,7 @@ public class LifecycleMappingFactory {
   }
 
   private static List<LifecycleMappingMetadataSource> getMavenPluginEmbeddedMetadataSources(
-      List<MojoExecution> mojoExecutions, List<ArtifactRepository> remoteRepositories, IProgressMonitor monitor) {
+      List<MojoExecution> mojoExecutions, List<RemoteRepository> remoteRepositories, IProgressMonitor monitor) {
 
     if(mojoExecutions == null || mojoExecutions.isEmpty()) {
       // TODO need to understand under what conditions execution plan is null here
@@ -1164,7 +1164,7 @@ public class LifecycleMappingFactory {
             if(referenced.add(groupId + ":" + artifactId)) {
               try {
                 LifecycleMappingMetadataSource lifecycleMappingMetadataSource = getLifecycleMappingMetadataSource(
-                    groupId, artifactId, version, mavenProject.getRemoteArtifactRepositories(), monitor);
+                    groupId, artifactId, version, mavenProject.getRemoteProjectRepositories(), monitor);
                 metadataSources.add(lifecycleMappingMetadataSource);
               } catch(LifecycleMappingConfigurationException e) {
                 e.setLocation(SourceLocationHelper.findLocation(plugin, SourceLocationHelper.CONFIGURATION));
@@ -1245,7 +1245,7 @@ public class LifecycleMappingFactory {
 
   // TODO: cache LifecycleMappingMetadataSource instances
   private static LifecycleMappingMetadataSource getLifecycleMappingMetadataSource(String groupId, String artifactId,
-      String version, List<ArtifactRepository> repositories, IProgressMonitor monitor) {
+      String version, List<RemoteRepository> repositories, IProgressMonitor monitor) {
     Artifact artifact;
     try {
       artifact = MavenPlugin.getMaven().resolve(groupId, artifactId, version, "xml",

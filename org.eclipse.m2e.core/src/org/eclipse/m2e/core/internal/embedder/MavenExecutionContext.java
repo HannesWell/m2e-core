@@ -44,8 +44,6 @@ import org.codehaus.plexus.PlexusContainer;
 import org.apache.maven.DefaultMaven;
 import org.apache.maven.Maven;
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.InvalidRepositoryException;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.cli.MavenCli;
 import org.apache.maven.cli.configuration.SettingsXmlConfigurationProcessor;
 import org.apache.maven.eventspy.internal.EventSpyDispatcher;
@@ -66,7 +64,6 @@ import org.apache.maven.project.DefaultProjectBuildingRequest;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuildingRequest;
 import org.apache.maven.properties.internal.EnvironmentUtils;
-import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.session.scope.internal.SessionScope;
 import org.apache.maven.settings.Settings;
 
@@ -76,6 +73,7 @@ import org.eclipse.m2e.core.embedder.IComponentLookup;
 import org.eclipse.m2e.core.embedder.IMavenConfiguration;
 import org.eclipse.m2e.core.embedder.IMavenExecutionContext;
 import org.eclipse.m2e.core.embedder.MavenSettingsLocations;
+import org.eclipse.m2e.core.internal.IMavenConstants;
 import org.eclipse.m2e.core.internal.MavenPluginActivator;
 import org.eclipse.m2e.core.internal.Messages;
 import org.eclipse.m2e.internal.maven.compat.LifecycleExecutionPlanCalculatorFacade;
@@ -89,8 +87,6 @@ import org.eclipse.m2e.internal.maven.compat.ReadonlyMavenExecutionRequest;
 public class MavenExecutionContext implements IMavenExecutionContext {
 
   private static final String CTX_PREFIX = MavenExecutionContext.class.getName();
-
-  private static final String CTX_LOCALREPOSITORY = CTX_PREFIX + "/localRepository";
 
   private static final String CTX_MAVENSESSION = CTX_PREFIX + "/mavenSession";
 
@@ -177,7 +173,7 @@ public class MavenExecutionContext implements IMavenExecutionContext {
         File requestLocalRepositoryPath = request.getLocalRepositoryPath();
         File settingsLocalRepositoryPath = getLocalRepositoryPath(settings, multiModuleProjectDirectory);
         if(!pathEquals(requestLocalRepositoryPath, settingsLocalRepositoryPath)) {
-          updateLocalRepository(request, settingsLocalRepositoryPath, containerLookup);
+          updateLocalRepository(request, settingsLocalRepositoryPath);
         }
         //TODO maybe also need to update user properties?!?
         updateSettingsFiles(request, mavenSettingsLocations);
@@ -221,7 +217,7 @@ public class MavenExecutionContext implements IMavenExecutionContext {
       throw new CoreException(Status.error(Messages.MavenImpl_error_no_exec_req, ex));
     }
 
-    updateLocalRepository(request, getLocalRepositoryPath(settings, multiModuleProjectDirectory), lookup);
+    updateLocalRepository(request, getLocalRepositoryPath(settings, multiModuleProjectDirectory));
     request.setOffline(mavenConfiguration.isOffline());
 
     request.getUserProperties().put("m2e.version", MavenPluginActivator.getVersion()); //$NON-NLS-1$
@@ -254,22 +250,16 @@ public class MavenExecutionContext implements IMavenExecutionContext {
     }
   }
 
-  private static void updateLocalRepository(MavenExecutionRequest request, File localRepositoryPath,
-      IComponentLookup lookup) throws CoreException, AssertionError {
-    ArtifactRepository localRepository;
-    try {
-      localRepository = lookup.lookup(RepositorySystem.class).createLocalRepository(localRepositoryPath);
-    } catch(InvalidRepositoryException ex) {
-      throw new AssertionError("Should never happen!", ex);
-    }
-    request.setLocalRepository(localRepository);
-    request.setLocalRepositoryPath(localRepository.getBasedir());
+  private static void updateLocalRepository(MavenExecutionRequest request, File localRepositoryPath) {
+    // The (legacy) local repository is (re-)created from the path when the request defaults are populated
+    request.setLocalRepository(null);
+    request.setLocalRepositoryPath(localRepositoryPath.getAbsoluteFile());
   }
 
   private static File getLocalRepositoryPath(Settings settings, File multiModuleProjectDirectory) {
     String localRepositoryPath = settings.getLocalRepository();
     if(localRepositoryPath == null) {
-      return RepositorySystem.defaultUserLocalRepository;
+      return IMavenConstants.DEFAULT_USER_LOCAL_REPOSITORY;
     }
     File configuredPath = new File(localRepositoryPath);
     if(configuredPath.isAbsolute()) {
@@ -320,7 +310,6 @@ public class MavenExecutionContext implements IMavenExecutionContext {
         throw new CoreException(Status.error(Messages.MavenImpl_error_read_config, ex));
       }
       populateSystemProperties(request);
-      setValue(CTX_LOCALREPOSITORY, request.getLocalRepository());
       repositorySession = createRepositorySession(request,
           MavenPlugin.getMavenConfiguration(), lookup);
       setValue(CTX_REPOSITORYSESSION, repositorySession);
@@ -486,14 +475,6 @@ public class MavenExecutionContext implements IMavenExecutionContext {
   }
 
   @Override
-  public ArtifactRepository getLocalRepository() {
-    if(context == null) {
-      throw new IllegalStateException();
-    }
-    return getValue(CTX_LOCALREPOSITORY);
-  }
-
-  @Override
   public FilterRepositorySystemSession getRepositorySession() {
     if(context == null) {
       throw new IllegalStateException();
@@ -533,8 +514,11 @@ public class MavenExecutionContext implements IMavenExecutionContext {
    */
   @Override
   public ProjectBuildingRequest newProjectBuildingRequest() {
+    if(context == null) {
+      throw new IllegalStateException();
+    }
     DefaultProjectBuildingRequest projectBuildingRequest = new DefaultProjectBuildingRequest();
-    projectBuildingRequest.setLocalRepository(getLocalRepository());
+    projectBuildingRequest.setLocalRepository(request.getLocalRepository());
     projectBuildingRequest.setRepositorySession(getRepositorySession());
     projectBuildingRequest.setSystemProperties(request.getSystemProperties());
     projectBuildingRequest.setUserProperties(request.getUserProperties());

@@ -21,7 +21,6 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.Status;
 
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.execution.MavenExecutionResult;
 import org.apache.maven.execution.MavenSession;
@@ -113,12 +112,10 @@ public interface IMavenExecutionContext {
   MavenSession getSession();
 
   /**
-   * @throws IllegalStateException if called outside of {@link #execute(MavenProject,ICallable, IProgressMonitor)}
-   * @since 1.4
-   */
-  ArtifactRepository getLocalRepository();
-
-  /**
+   * Returns the repository session of this context. Use {@link #getExecutionRequest()
+   * getExecutionRequest()}{@code .getLocalRepositoryPath()} to obtain the base directory of the local repository used
+   * by this context.
+   *
    * @throws IllegalStateException if called outside of {@link #execute(MavenProject, ICallable, IProgressMonitor)}
    * @since 1.4
    */

@@ -29,8 +29,6 @@ import org.eclipse.jface.preference.FieldEditorPreferencePage;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPreferencePage;
 
-import org.apache.maven.artifact.repository.ArtifactRepositoryPolicy;
-
 import org.eclipse.m2e.core.MavenPlugin;
 import org.eclipse.m2e.core.internal.preferences.MavenPreferenceConstants;
 import org.eclipse.m2e.core.project.IMavenProjectFacade;
@@ -105,9 +103,9 @@ public class MavenPreferencePage extends FieldEditorPreferencePage implements IW
         Messages.MavenPreferencePage_queryCentralToIdentifyArtifacts, getFieldEditorParent()));
 
     String[][] checksumPolicies = new String[][] {new String[] {Messages.preferencesGlobalChecksumPolicy_default, null},
-        new String[] {Messages.preferencesGlobalChecksumPolicy_ignore, ArtifactRepositoryPolicy.CHECKSUM_POLICY_IGNORE},
-        new String[] {Messages.preferencesGlobalChecksumPolicy_warn, ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN},
-        new String[] {Messages.preferencesGlobalChecksumPolicy_fail, ArtifactRepositoryPolicy.CHECKSUM_POLICY_FAIL}};
+        new String[] {Messages.preferencesGlobalChecksumPolicy_ignore, RepositoryPolicy.CHECKSUM_POLICY_IGNORE},
+        new String[] {Messages.preferencesGlobalChecksumPolicy_warn, RepositoryPolicy.CHECKSUM_POLICY_WARN},
+        new String[] {Messages.preferencesGlobalChecksumPolicy_fail, RepositoryPolicy.CHECKSUM_POLICY_FAIL}};
     originalChecksumPolicy = getPreferenceStore().getString(MavenPreferenceConstants.P_GLOBAL_CHECKSUM_POLICY);
 
     FieldEditor checksumPolicy = new ComboFieldEditor(MavenPreferenceConstants.P_GLOBAL_CHECKSUM_POLICY,

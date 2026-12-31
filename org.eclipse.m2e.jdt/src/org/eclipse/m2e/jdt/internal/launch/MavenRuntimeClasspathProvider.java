@@ -293,7 +293,7 @@ public class MavenRuntimeClasspathProvider extends StandardClasspathProvider {
       String artifactId, MavenProject mavenProject, IProgressMonitor monitor) {
     try {
       File file = MavenPlugin.getMaven()
-          .resolve(groupId, artifactId, version, "jar", null, mavenProject.getRemoteArtifactRepositories(), monitor) //$NON-NLS-1$
+          .resolve(groupId, artifactId, version, "jar", null, mavenProject.getRemoteProjectRepositories(), monitor) //$NON-NLS-1$
           .getFile();
       if(file != null) {
         resolved.add(JavaRuntime.newArchiveRuntimeClasspathEntry(IPath.fromOSString(file.getAbsolutePath()),

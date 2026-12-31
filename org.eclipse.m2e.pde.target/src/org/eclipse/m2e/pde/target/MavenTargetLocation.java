@@ -41,7 +41,6 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.output.StringBuilderWriter;
 import org.apache.maven.RepositoryUtils;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.RepositoryException;
 import org.eclipse.aether.RepositorySystem;
@@ -176,7 +175,7 @@ public class MavenTargetLocation extends AbstractBundleContainer {
 			CacheManager cacheManager = CacheManager.forTargetHandle(definition.getHandle());
 			TargetBundles bundles = new TargetBundles();
 			IMaven maven = MavenPlugin.getMaven();
-			List<ArtifactRepository> repositories = getAvailableArtifactRepositories(maven);
+			List<RemoteRepository> repositories = getAvailableArtifactRepositories(maven);
 			SubMonitor subMonitor = SubMonitor.convert(monitor, roots.size() * 100);
 			for (MavenTargetDependency root : roots) {
 				resolveDependency(root, maven, repositories, bundles, cacheManager, subMonitor.split(100));
@@ -237,7 +236,7 @@ public class MavenTargetLocation extends AbstractBundleContainer {
 		return extraRepositories;
 	}
 
-	private Artifact resolveDependency(MavenTargetDependency root, IMaven maven, List<ArtifactRepository> repositories,
+	private Artifact resolveDependency(MavenTargetDependency root, IMaven maven, List<RemoteRepository> repositories,
 			TargetBundles targetBundles, CacheManager cacheManager, IProgressMonitor monitor) throws CoreException {
 		SubMonitor subMonitor = SubMonitor.convert(monitor, 100); 
 		IMavenProjectRegistry registry = MavenPlugin.getMavenProjectRegistry();
@@ -291,13 +290,13 @@ public class MavenTargetLocation extends AbstractBundleContainer {
 
 	static ICallable<DependencyResult> create(MavenTargetDependency root, MavenRootDependency dependency,
 			DependencyDepth dependencyDepth, Collection<String> dependencyScopes,
-			@SuppressWarnings("deprecation") List<ArtifactRepository> repositories, MavenTargetLocation parent,
+			List<RemoteRepository> repositories, MavenTargetLocation parent,
 			Collection<AdditionalRepository> extra) {
 		return (context, monitor) -> {
 			try {
 				MavenDependencyCollector collector = new MavenDependencyCollector(
 						MavenPluginActivator.getDefault().getRepositorySystem(), context.getRepositorySession(),
-						RepositoryUtils.toRepos(repositories), extra, dependencyDepth, dependencyScopes);
+						repositories, extra, dependencyDepth, dependencyScopes);
 				DependencyResult result = collector.collect(dependency);
 				DependencyNode node = result.root();
 				node.setData(MavenTargetLocation.DEPENDENCYNODE_PARENT, parent);
@@ -397,7 +396,7 @@ public class MavenTargetLocation extends AbstractBundleContainer {
 			targetBundles.addBundle(artifact, bundle);
 			if (includeSource) {
 				try {
-					List<ArtifactRepository> repositories = getAvailableArtifactRepositories(maven);
+					List<RemoteRepository> repositories = getAvailableArtifactRepositories(maven);
 					Artifact sourceArtifact = RepositoryUtils.toArtifact(
 							maven.resolve(artifact.getGroupId(), artifact.getArtifactId(), artifact.getBaseVersion(),
 									artifact.getExtension(), "sources", repositories, new NullProgressMonitor()));
@@ -460,8 +459,7 @@ public class MavenTargetLocation extends AbstractBundleContainer {
 		IMaven maven = MavenPlugin.getMaven();
 		RepositorySystem repoSystem = MavenPluginActivator.getDefault().getRepositorySystem();
 		IMavenExecutionContext context = maven.createExecutionContext();
-		List<ArtifactRepository> repositories = getAvailableArtifactRepositories(maven);
-		List<RemoteRepository> remoteRepositories = RepositoryUtils.toRepos(repositories);
+		List<RemoteRepository> remoteRepositories = getAvailableArtifactRepositories(maven);
 		VersionRangeRequest request = new VersionRangeRequest(artifact, remoteRepositories, null);
 		VersionRangeResult result = context.execute(new ICallable<VersionRangeResult>() {
 			@Override
@@ -492,10 +490,10 @@ public class MavenTargetLocation extends AbstractBundleContainer {
 		}
 	}
 
-	List<ArtifactRepository> getAvailableArtifactRepositories(IMaven maven) throws CoreException {
-		List<ArtifactRepository> repositories = new ArrayList<>(maven.getArtifactRepositories());
+	List<RemoteRepository> getAvailableArtifactRepositories(IMaven maven) throws CoreException {
+		List<RemoteRepository> repositories = new ArrayList<>(maven.getArtifactRepositories());
 		for (MavenTargetRepository repo : extraRepositories) {
-			ArtifactRepository repository = maven.createArtifactRepository(repo.getId(), repo.getUrl());
+			RemoteRepository repository = maven.createArtifactRepository(repo.getId(), repo.getUrl());
 			repositories.add(repository);
 		}
 		return repositories;

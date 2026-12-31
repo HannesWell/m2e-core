@@ -47,6 +47,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.IProgressMonitor;
@@ -55,7 +56,6 @@ import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.preferences.InstanceScope;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 
 import org.eclipse.m2e.core.MavenPlugin;
 import org.eclipse.m2e.core.embedder.ArtifactKey;
@@ -184,7 +184,7 @@ public class MavenArtifactIdentifier {
     String artifactId = artifact.artifactId();
     String version = artifact.version();
     try {
-      List<ArtifactRepository> repositories = new ArrayList<>();
+      List<RemoteRepository> repositories = new ArrayList<>();
       IMaven maven = MavenPlugin.getMaven();
       repositories.addAll(maven.getArtifactRepositories());
       repositories.addAll(maven.getPluginArtifactRepositories());

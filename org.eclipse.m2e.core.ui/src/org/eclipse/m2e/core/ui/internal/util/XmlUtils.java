@@ -105,8 +105,7 @@ public class XmlUtils {
           //if not in the workspace, try looking into the local repository.
           IMaven maven = MavenPlugin.getMaven();
           try {
-            String path = maven.getArtifactPath(maven.getLocalRepository(), splitStrings[0], splitStrings[1],
-                splitStrings[2], "pom", null);
+            String path = maven.getArtifactPath(splitStrings[0], splitStrings[1], splitStrings[2], "pom", null);
             if(path != null) {
               file = new File(maven.getLocalRepositoryPath(), path);
             }

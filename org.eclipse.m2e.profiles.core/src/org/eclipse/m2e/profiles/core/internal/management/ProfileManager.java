@@ -29,6 +29,7 @@ import java.util.Map;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.ILog;
@@ -36,18 +37,13 @@ import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.osgi.util.NLS;
 
-import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
-
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.InvalidRepositoryException;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Parent;
 import org.apache.maven.model.Profile;
 import org.apache.maven.model.Repository;
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
 import org.apache.maven.project.MavenProject;
-import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.settings.Settings;
 import org.apache.maven.settings.SettingsUtils;
 
@@ -55,7 +51,7 @@ import org.eclipse.m2e.core.MavenPlugin;
 import org.eclipse.m2e.core.embedder.IMaven;
 import org.eclipse.m2e.core.internal.IMavenToolbox;
 import org.eclipse.m2e.core.internal.Messages;
-import org.eclipse.m2e.core.internal.NoSuchComponentException;
+import org.eclipse.m2e.core.internal.RemoteRepositories;
 import org.eclipse.m2e.core.project.IMavenProjectFacade;
 import org.eclipse.m2e.core.project.IProjectConfiguration;
 import org.eclipse.m2e.core.project.IProjectConfigurationManager;
@@ -246,7 +242,7 @@ public class ProfileManager implements IProfileManager {
       return parentModel;
     }
 
-    List<ArtifactRepository> repositories = new ArrayList<>();
+    List<RemoteRepository> repositories = new ArrayList<>();
     repositories.addAll(getProjectRepositories(projectModel));
     repositories.addAll(maven.getArtifactRepositories());
 
@@ -331,19 +327,14 @@ public class ProfileManager implements IProfileManager {
     return pomModel.getVersion();
   }
 
-  private List<ArtifactRepository> getProjectRepositories(Model projectModel) {
-    List<ArtifactRepository> repos = new ArrayList<>();
+  private List<RemoteRepository> getProjectRepositories(Model projectModel) {
+    List<RemoteRepository> repos = new ArrayList<>();
     List<Repository> modelRepos = projectModel.getRepositories();
-    if(modelRepos != null && !modelRepos.isEmpty()) {
-      RepositorySystem repositorySystem = getRepositorySystem();
+    if(modelRepos != null) {
       for(Repository modelRepo : modelRepos) {
-        ArtifactRepository ar;
         try {
-          ar = repositorySystem.buildArtifactRepository(modelRepo);
-          if(ar != null) {
-            repos.add(ar);
-          }
-        } catch(InvalidRepositoryException e) {
+          repos.add(RemoteRepositories.toRemoteRepository(modelRepo));
+        } catch(IllegalArgumentException e) {
           log.error("can't read repository", e);
         }
       }
@@ -351,21 +342,8 @@ public class ProfileManager implements IProfileManager {
     return repos;
   }
 
-  private RepositorySystem getRepositorySystem() {
-    try {
-      //TODO find an alternative way to get the Maven RepositorySystem, or use Aether directly to resolve models??
-      return maven.lookup(RepositorySystem.class);
-    } catch(CoreException e) {
-      if(e.getStatus().getException() instanceof ComponentLookupException) {
-        throw new NoSuchComponentException((ComponentLookupException) e.getStatus().getException());
-      }
-      log.log(e.getStatus());
-      throw new NoSuchComponentException(null);
-    }
-  }
-
   private Model resolvePomModel(String groupId, String artifactId, String version,
-      List<ArtifactRepository> repositories, IProgressMonitor monitor) throws CoreException {
+      List<RemoteRepository> repositories, IProgressMonitor monitor) throws CoreException {
     monitor.subTask(NLS.bind("Resolving {0}:{1}:{2}", new Object[] {groupId, artifactId, version}));
 
     IMavenProjectFacade facade = MavenPlugin.getMavenProjectRegistry().getMavenProject(groupId, artifactId, version);

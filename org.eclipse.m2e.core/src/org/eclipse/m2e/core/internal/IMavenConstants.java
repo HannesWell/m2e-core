@@ -13,6 +13,9 @@
 
 package org.eclipse.m2e.core.internal;
 
+import java.io.File;
+
+
 /**
  * Maven Constants
  *
@@ -49,6 +52,11 @@ public interface IMavenConstants {
   String MAVEN_COMPONENT_CONTRIBUTORS_XPT = PLUGIN_ID + ".mavenComponentContributors"; //$NON-NLS-1$
 
   String POM_FILE_NAME = "pom.xml"; //$NON-NLS-1$
+
+  /**
+   * The default location of the local repository, if none is configured in the settings.
+   */
+  File DEFAULT_USER_LOCAL_REPOSITORY = new File(System.getProperty("user.home"), ".m2/repository"); //$NON-NLS-1$ //$NON-NLS-2$
 
   String PREFERENCE_PAGE_ID = PLUGIN_ID + ".MavenProjectPreferencePage"; //$NON-NLS-1$
 

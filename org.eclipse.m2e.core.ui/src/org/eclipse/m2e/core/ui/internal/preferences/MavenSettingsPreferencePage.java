@@ -61,7 +61,6 @@ import org.eclipse.ui.ide.IDE;
 import org.apache.maven.building.Problem;
 import org.apache.maven.cli.MavenCli;
 import org.apache.maven.cli.configuration.SettingsXmlConfigurationProcessor;
-import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.settings.Settings;
 import org.apache.maven.settings.building.SettingsProblem;
 
@@ -69,6 +68,7 @@ import org.eclipse.m2e.core.MavenPlugin;
 import org.eclipse.m2e.core.embedder.IMaven;
 import org.eclipse.m2e.core.embedder.IMavenConfiguration;
 import org.eclipse.m2e.core.embedder.MavenSettingsLocations;
+import org.eclipse.m2e.core.internal.IMavenConstants;
 import org.eclipse.m2e.core.internal.IMavenToolbox;
 import org.eclipse.m2e.core.project.IMavenProjectFacade;
 import org.eclipse.m2e.core.project.MavenUpdateRequest;
@@ -288,7 +288,7 @@ public class MavenSettingsPreferencePage extends PreferencePage implements IWork
         userSettings == null ? SettingsXmlConfigurationProcessor.DEFAULT_USER_SETTINGS_FILE : new File(userSettings)));
       String localRepository = settings.getLocalRepository();
       if(localRepository == null) {
-        localRepository = RepositorySystem.defaultUserLocalRepository.getAbsolutePath();
+        localRepository = IMavenConstants.DEFAULT_USER_LOCAL_REPOSITORY.getAbsolutePath();
       }
       if(!localRepositoryText.isDisposed()) {
         localRepositoryText.setText(localRepository == null ? "" : localRepository); //$NON-NLS-1$

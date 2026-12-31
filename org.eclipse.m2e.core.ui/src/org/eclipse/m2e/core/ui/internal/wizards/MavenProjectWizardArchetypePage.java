@@ -33,6 +33,7 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
@@ -80,7 +81,6 @@ import org.eclipse.ui.dialogs.PreferencesUtil;
 
 import org.apache.maven.archetype.catalog.Archetype;
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.versioning.ArtifactVersion;
 import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 
@@ -710,13 +710,13 @@ public class MavenProjectWizardArchetypePage extends AbstractMavenWizardPage {
         try {
           final IMaven maven = MavenPlugin.getMaven();
 
-          final List<ArtifactRepository> remoteRepositories;
+          final List<RemoteRepository> remoteRepositories;
           if(repositoryUrl.length() == 0) {
             remoteRepositories = maven.getArtifactRepositories(); // XXX should use ArchetypePlugin.getArchetypeRepositories()
           } else {
             //Use id = archetypeArtifactId+"-repo" to enable mirror/proxy authentication
             //see http://maven.apache.org/archetype/maven-archetype-plugin/faq.html
-            ArtifactRepository repository = maven.createArtifactRepository(archetypeArtifactId + "-repo", //$NON-NLS-1$
+            RemoteRepository repository = maven.createArtifactRepository(archetypeArtifactId + "-repo", //$NON-NLS-1$
                 repositoryUrl);
 
             remoteRepositories = Collections.singletonList(repository);

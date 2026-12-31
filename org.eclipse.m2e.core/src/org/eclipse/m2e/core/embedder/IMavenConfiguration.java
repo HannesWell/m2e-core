@@ -13,10 +13,10 @@
 
 package org.eclipse.m2e.core.embedder;
 
+import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.runtime.CoreException;
 
-import org.apache.maven.artifact.repository.ArtifactRepositoryPolicy;
 import org.apache.maven.execution.MavenExecutionRequest;
 
 import org.eclipse.m2e.core.internal.MavenPluginActivator;
@@ -96,9 +96,9 @@ public interface IMavenConfiguration {
    *
    * @return <code>fail</code>, <code>warn</code> or <code>ignore</code> to override repositories specific checksum
    *         policies or <code>null</code> to follow default behavior.
-   * @see {@link ArtifactRepositoryPolicy#CHECKSUM_POLICY_FAIL}
-   * @see {@link ArtifactRepositoryPolicy#CHECKSUM_POLICY_WARN}
-   * @see {@link ArtifactRepositoryPolicy#CHECKSUM_POLICY_IGNORE}
+   * @see {@link RepositoryPolicy#CHECKSUM_POLICY_FAIL}
+   * @see {@link RepositoryPolicy#CHECKSUM_POLICY_WARN}
+   * @see {@link RepositoryPolicy#CHECKSUM_POLICY_IGNORE}
    * @since 1.5
    */
   String getGlobalChecksumPolicy();

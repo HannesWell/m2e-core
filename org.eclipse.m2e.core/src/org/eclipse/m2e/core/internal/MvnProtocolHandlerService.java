@@ -52,9 +52,6 @@ import org.eclipse.osgi.service.debug.DebugOptions;
 import org.eclipse.osgi.service.debug.DebugOptionsListener;
 import org.eclipse.osgi.service.debug.DebugTrace;
 
-import org.apache.maven.RepositoryUtils;
-import org.apache.maven.artifact.repository.ArtifactRepository;
-
 import org.eclipse.m2e.core.embedder.ICallable;
 import org.eclipse.m2e.core.embedder.IMaven;
 import org.eclipse.m2e.core.embedder.IMavenExecutionContext;
@@ -151,8 +148,7 @@ public class MvnProtocolHandlerService extends AbstractURLStreamHandlerService i
           //if a snapshot version is requested, always force an update!
           context.getExecutionRequest().setUpdateSnapshots(true);
         }
-        List<ArtifactRepository> artifactRepositories = maven.getArtifactRepositories();
-        List<RemoteRepository> remoteRepositories = RepositoryUtils.toRepos(artifactRepositories);
+        List<RemoteRepository> remoteRepositories = maven.getArtifactRepositories();
         if(debugTrace != null) {
           debugTrace.trace(OPTION, "Fetching artifact " + artifact + " using "
               + remoteRepositories.stream().map(rp -> rp.getUrl()).collect(Collectors.joining(", "))

@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
 
-import org.apache.maven.RepositoryUtils;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.Artifact;
@@ -141,7 +140,7 @@ public class MavenTargetBundle extends TargetBundle {
 	private static TargetBundle getWrappedArtifact(Artifact artifact, MavenTargetLocation location,
 			IProgressMonitor monitor, boolean ignoreExistingMetadata) throws Exception {
 		IMaven maven = MavenPlugin.getMaven();
-		List<RemoteRepository> repositories = RepositoryUtils.toRepos(location.getAvailableArtifactRepositories(maven));
+		List<RemoteRepository> repositories = location.getAvailableArtifactRepositories(maven);
 		Function<DependencyNode, Properties> instructionsLookup = node -> {
 			BNDInstructions instructions = location.getInstructionsForArtifact(node.getArtifact());
 			return instructions == null ? BNDInstructions.getDefaultInstructionProperties()
