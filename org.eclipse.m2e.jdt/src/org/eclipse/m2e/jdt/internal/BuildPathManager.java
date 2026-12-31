@@ -44,6 +44,7 @@ import org.osgi.framework.BundleContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResourceChangeEvent;
@@ -71,7 +72,6 @@ import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.core.JavaModelException;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.resolver.filter.ArtifactFilter;
 import org.apache.maven.artifact.resolver.filter.ScopeArtifactFilter;
 import org.apache.maven.project.MavenProject;
@@ -325,18 +325,18 @@ public class BuildPathManager implements IMavenProjectChangedListener, IResource
 
   private static final String ARTIFACT_TYPE_JAR = "jar";
 
-  private boolean isUnavailable(ArtifactKey a, List<ArtifactRepository> repositories) throws CoreException {
+  private boolean isUnavailable(ArtifactKey a, List<RemoteRepository> repositories) throws CoreException {
     return maven.isUnavailable(a.groupId(), a.artifactId(), a.version(), ARTIFACT_TYPE_JAR /*type*/, a.classifier(),
         repositories);
   }
 
 //  public void downloadSources(IProject project, ArtifactKey artifact, boolean downloadSources, boolean downloadJavaDoc) throws CoreException {
-//    List<ArtifactRepository> repositories = null;
+//    List<RemoteRepository> repositories = null;
 //    IMavenProjectFacade facade = projectManager.getProject(project);
 //    if (facade != null) {
 //      MavenProject mavenProject =  facade.getMavenProject();
 //      if (mavenProject != null) {
-//        repositories = mavenProject.getRemoteArtifactRepositories();
+//        repositories = mavenProject.getRemoteProjectRepositories();
 //      }
 //    }
 //    doDownloadSources(project, artifact, downloadSources, downloadJavaDoc, repositories);
@@ -638,7 +638,7 @@ public class BuildPathManager implements IMavenProjectChangedListener, IResource
   public boolean setupVariables() {
     boolean changed = false;
     try {
-      File localRepositoryDir = new File(maven.getLocalRepository().getBasedir());
+      File localRepositoryDir = new File(maven.getLocalRepositoryPath());
       IPath oldPath = JavaCore.getClasspathVariable(M2_REPO);
       IPath newPath = IPath.fromOSString(localRepositoryDir.getAbsolutePath());
       JavaCore.setClasspathVariable(M2_REPO, //
@@ -694,10 +694,8 @@ public class BuildPathManager implements IMavenProjectChangedListener, IResource
   private File getAttachedArtifactFile(ArtifactKey a, String classifier) {
     // can't use Maven resolve methods since they mark artifacts as not-found even if they could be resolved remotely
     try {
-      ArtifactRepository localRepository = maven.getLocalRepository();
-      String relPath = maven.getArtifactPath(localRepository, a.groupId(), a.artifactId(), a.version(), "jar", //$NON-NLS-1$
-          classifier);
-      File file = new File(localRepository.getBasedir(), relPath);
+      String relPath = maven.getArtifactPath(a.groupId(), a.artifactId(), a.version(), "jar", classifier); //$NON-NLS-1$
+      File file = new File(maven.getLocalRepositoryPath(), relPath);
       if(file.canRead()) {
         return file.getCanonicalFile();
       }
@@ -791,7 +789,7 @@ public class BuildPathManager implements IMavenProjectChangedListener, IResource
         }
       } else {
         // this is a non-maven project
-        List<ArtifactRepository> repositories = maven.getArtifactRepositories();
+        List<RemoteRepository> repositories = maven.getArtifactRepositories();
         ArtifactKey[] attached = getAttachedSourcesAndJavadoc(artifact, repositories, downloadSources, downloadJavadoc);
 
         if(attached[0] != null || attached[1] != null) {
@@ -828,7 +826,7 @@ public class BuildPathManager implements IMavenProjectChangedListener, IResource
 
   private void scheduleDownload(IProject project, MavenProject mavenProject, ArtifactKey artifact,
       boolean downloadSources, boolean downloadJavadoc) throws CoreException {
-    ArtifactKey[] attached = getAttachedSourcesAndJavadoc(artifact, mavenProject.getRemoteArtifactRepositories(),
+    ArtifactKey[] attached = getAttachedSourcesAndJavadoc(artifact, mavenProject.getRemoteProjectRepositories(),
         downloadSources, downloadJavadoc);
 
     if(attached[0] != null || attached[1] != null) {
@@ -841,7 +839,7 @@ public class BuildPathManager implements IMavenProjectChangedListener, IResource
    * was requested and sources are available. ArtifactKey[1], holds the javadoc {@link ArtifactKey}, if javadoc download
    * was requested, or requested sources are unavailable, and javadoc is available
    */
-  ArtifactKey[] getAttachedSourcesAndJavadoc(ArtifactKey a, List<ArtifactRepository> repositories,
+  ArtifactKey[] getAttachedSourcesAndJavadoc(ArtifactKey a, List<RemoteRepository> repositories,
       boolean downloadSources, boolean downloadJavaDoc) throws CoreException {
     ArtifactKey[] result = new ArtifactKey[2];
     if(repositories != null) {

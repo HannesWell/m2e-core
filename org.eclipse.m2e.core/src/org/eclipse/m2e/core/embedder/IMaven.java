@@ -18,11 +18,11 @@ package org.eclipse.m2e.core.embedder;
 import java.io.File;
 import java.util.List;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.execution.MavenExecutionResult;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.project.MavenProject;
@@ -52,25 +52,32 @@ public interface IMaven extends IComponentLookup, IMavenExecutionContextFactory 
   /**
    * Resolves specified artifact from specified remote repositories.
    *
+   * @param artifactRepositories the remote repositories to resolve the artifact from or {@code null} to use the
+   *          {@link #getArtifactRepositories() default artifact repositories}
    * @return Artifact resolved artifact
    * @throws CoreException if the artifact cannot be resolved.
+   * @since 3.0
    */
   Artifact resolve(String groupId, String artifactId, String version, String type, String classifier,
-      List<ArtifactRepository> artifactRepositories, IProgressMonitor monitor) throws CoreException;
+      List<RemoteRepository> artifactRepositories, IProgressMonitor monitor) throws CoreException;
 
   /**
-   * Returns path of the specified artifact relative to repository baseDir. Can use used to access local repository
-   * files bypassing maven resolution logic.
+   * Returns path of the specified artifact relative to the {@link #getLocalRepositoryPath() local repository}'s base
+   * directory. Can be used to access local repository files bypassing maven resolution logic.
+   *
+   * @since 3.0
    */
-  String getArtifactPath(ArtifactRepository repository, String groupId, String artifactId, String version,
-      String type, String classifier) throws CoreException;
+  String getArtifactPath(String groupId, String artifactId, String version, String type, String classifier)
+      throws CoreException;
 
   /**
    * Returns true if the artifact does NOT exist in the local repository and known to be UNavailable from all specified
    * repositories.
+   *
+   * @since 3.0
    */
   boolean isUnavailable(String groupId, String artifactId, String version, String type, String classifier,
-      List<ArtifactRepository> repositories) throws CoreException;
+      List<RemoteRepository> repositories) throws CoreException;
 
   // read MavenProject
 
@@ -95,33 +102,62 @@ public interface IMaven extends IComponentLookup, IMavenExecutionContextFactory 
 
   Settings getSettings(MavenSettingsLocations locations) throws CoreException;
 
+  /**
+   * Returns the absolute path of the base directory of the local repository.
+   */
   String getLocalRepositoryPath();
 
-  ArtifactRepository getLocalRepository() throws CoreException;
-
-  ArtifactRepository createArtifactRepository(String id, String url) throws CoreException;
+  /**
+   * Creates a remote repository with the given id and url. Mirrors, authentication and proxy info configured in the
+   * settings.xml are applied to the returned repository.
+   *
+   * @since 3.0
+   */
+  RemoteRepository createArtifactRepository(String id, String url) throws CoreException;
 
   /**
    * Convenience method, fully equivalent to getArtifactRepositories(true)
+   *
+   * @since 3.0
    */
-  List<ArtifactRepository> getArtifactRepositories() throws CoreException;
+  List<RemoteRepository> getArtifactRepositories() throws CoreException;
 
   /**
    * Returns list of remote artifact repositories configured in settings.xml. Only profiles active by default are
    * considered when calculating the list. If injectSettings=true, mirrors, authentication and proxy info will be
    * injected. If injectSettings=false, raw repository definition will be used.
+   *
+   * @since 3.0
    */
-  List<ArtifactRepository> getArtifactRepositories(boolean injectSettings) throws CoreException;
+  List<RemoteRepository> getArtifactRepositories(boolean injectSettings) throws CoreException;
 
-  List<ArtifactRepository> getPluginArtifactRepositories() throws CoreException;
+  /**
+   * Convenience method, fully equivalent to getPluginArtifactRepositories(true)
+   *
+   * @since 3.0
+   */
+  List<RemoteRepository> getPluginArtifactRepositories() throws CoreException;
 
-  List<ArtifactRepository> getPluginArtifactRepositories(boolean injectSettings) throws CoreException;
+  /**
+   * Returns list of remote plugin repositories configured in settings.xml. Only profiles active by default are
+   * considered when calculating the list. If injectSettings=true, mirrors, authentication and proxy info will be
+   * injected. If injectSettings=false, raw repository definition will be used.
+   *
+   * @since 3.0
+   */
+  List<RemoteRepository> getPluginArtifactRepositories(boolean injectSettings) throws CoreException;
 
   List<SettingsProblem> validateSettings(String settings);
 
   List<Mirror> getMirrors() throws CoreException;
 
-  Mirror getMirror(ArtifactRepository repo) throws CoreException;
+  /**
+   * Returns the mirror configured in the settings.xml for the given repository or {@code null} if the repository is
+   * not mirrored.
+   *
+   * @since 3.0
+   */
+  Mirror getMirror(RemoteRepository repo) throws CoreException;
 
   void reloadSettings() throws CoreException;
 

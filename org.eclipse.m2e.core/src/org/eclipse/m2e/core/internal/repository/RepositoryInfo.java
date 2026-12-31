@@ -14,6 +14,8 @@
 package org.eclipse.m2e.core.internal.repository;
 
 import java.io.File;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -21,7 +23,6 @@ import org.apache.commons.codec.digest.DigestUtils;
 
 import org.eclipse.core.runtime.IPath;
 
-import org.apache.maven.artifact.repository.MavenArtifactRepository;
 import org.apache.maven.wagon.authentication.AuthenticationInfo;
 
 import org.eclipse.m2e.core.repository.IRepository;
@@ -144,13 +145,39 @@ public class RepositoryInfo implements IRepository {
   }
 
   public static File getBasedir(String repositoryUrl) {
-    if("file".equalsIgnoreCase(getProtocol(repositoryUrl))) { //$NON-NLS-1$
-      // dirty trick!
-      MavenArtifactRepository trick = new MavenArtifactRepository();
-      trick.setUrl(repositoryUrl);
-      return new File(trick.getBasedir());
+    if(!"file".equalsIgnoreCase(getProtocol(repositoryUrl))) { //$NON-NLS-1$
+      return null;
     }
-    return null;
+    String path = decode(repositoryUrl.substring(repositoryUrl.indexOf(':') + 1));
+    if(path.startsWith("//")) { //$NON-NLS-1$
+      // URL with authority, e.g. file:///path, file://host/path or file://C:/path
+      path = path.substring(2);
+      if(!startsWithDriveLetter(path)) {
+        int slash = path.indexOf('/');
+        if(slash >= 0) {
+          path = path.substring(slash); // strip host
+          if(startsWithDriveLetter(path.substring(1))) { // e.g. file:///C:/path
+            path = path.substring(1);
+          }
+        }
+      }
+    }
+    if(startsWithDriveLetter(path)) { // normalize legacy drive letter notation, e.g. C|/path
+      path = path.charAt(0) + ":" + path.substring(2); //$NON-NLS-1$
+    }
+    return new File(path.trim());
+  }
+
+  private static boolean startsWithDriveLetter(String path) {
+    return path.length() >= 2 && (path.charAt(1) == ':' || path.charAt(1) == '|');
+  }
+
+  private static String decode(String path) {
+    try {
+      return URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8); //$NON-NLS-1$ //$NON-NLS-2$
+    } catch(IllegalArgumentException ex) {
+      return path; // malformed escape sequence
+    }
   }
 
   @Override

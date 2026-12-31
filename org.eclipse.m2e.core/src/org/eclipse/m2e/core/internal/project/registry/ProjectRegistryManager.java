@@ -48,6 +48,7 @@ import org.osgi.service.component.annotations.ReferencePolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.eclipse.aether.repository.WorkspaceReader;
 import org.eclipse.core.filesystem.EFS;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
@@ -71,8 +72,6 @@ import org.eclipse.osgi.util.NLS;
 import org.codehaus.plexus.util.dag.CycleDetectedException;
 
 import org.apache.maven.AbstractMavenLifecycleParticipant;
-import org.apache.maven.artifact.repository.ArtifactRepository;
-import org.apache.maven.artifact.repository.MavenArtifactRepository;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.execution.MavenExecutionResult;
@@ -1007,20 +1006,13 @@ public class ProjectRegistryManager implements ISaveParticipant {
     return new EclipseWorkspaceArtifactRepository(context);
   }
 
-  public MavenArtifactRepository getWorkspaceLocalRepository() throws CoreException {
+  /**
+   * Returns a {@link WorkspaceReader} that resolves artifacts from the Maven projects in the workspace.
+   */
+  public WorkspaceReader getWorkspaceReader() {
     ResolverConfiguration resolverConfiguration = new ResolverConfiguration();
     resolverConfiguration.setResolveWorkspaceProjects(true);
-    EclipseWorkspaceArtifactRepository workspaceReader = getWorkspaceReader(projectRegistry, null,
-        resolverConfiguration);
-    return createDelegate(workspaceReader, maven.getLocalRepository());
-  }
-
-  @SuppressWarnings("deprecation")
-  private MavenArtifactRepository createDelegate(EclipseWorkspaceArtifactRepository workspaceReader,
-      ArtifactRepository localRepository) {
-    var localRepo = new org.apache.maven.repository.DelegatingLocalArtifactRepository(localRepository);
-    localRepo.setIdeWorkspace(workspaceReader);
-    return localRepo;
+    return getWorkspaceReader(projectRegistry, null, resolverConfiguration);
   }
 
   MutableProjectRegistry newMutableProjectRegistry() {

@@ -17,8 +17,8 @@ import java.io.IOException;
 import java.util.List;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.codehaus.plexus.util.FileUtils;
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IWorkspace;
@@ -63,7 +63,7 @@ public class BinaryProjectPlugin {
    */
   public static final QualifiedName QNAME_JAR = new QualifiedName(PLUGIN_ID, "jar");
 
-  public static IProject create(String groupId, String artifactId, String version, List<ArtifactRepository> repositories,
+  public static IProject create(String groupId, String artifactId, String version, List<RemoteRepository> repositories,
       IProgressMonitor monitor) throws CoreException {
     IMaven maven = MavenPlugin.getMaven();
 

@@ -23,7 +23,6 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -42,6 +41,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.eclipse.aether.RepositorySystemSession;
+import org.eclipse.aether.repository.MirrorSelector;
+import org.eclipse.aether.repository.RemoteRepository;
+import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.resolution.ArtifactRequest;
 import org.eclipse.aether.resolution.ArtifactResolutionException;
 import org.eclipse.aether.resolution.ArtifactResult;
@@ -66,8 +68,10 @@ import org.codehaus.plexus.util.xml.Xpp3Dom;
 
 import org.apache.maven.RepositoryUtils;
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.InvalidRepositoryException;
-import org.apache.maven.artifact.repository.ArtifactRepository;
+import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.artifact.handler.ArtifactHandler;
+import org.apache.maven.artifact.handler.manager.ArtifactHandlerManager;
+import org.apache.maven.artifact.versioning.VersionRange;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenExecutionRequest;
@@ -102,7 +106,6 @@ import org.apache.maven.project.ProjectBuilder;
 import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
 import org.apache.maven.project.ProjectBuildingResult;
-import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.session.scope.internal.SessionScope;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Server;
@@ -133,6 +136,7 @@ import org.eclipse.m2e.core.embedder.MavenSettingsLocations;
 import org.eclipse.m2e.core.internal.IMavenConstants;
 import org.eclipse.m2e.core.internal.M2EUtils;
 import org.eclipse.m2e.core.internal.Messages;
+import org.eclipse.m2e.core.internal.RemoteRepositories;
 import org.eclipse.m2e.core.internal.preferences.MavenPreferenceConstants;
 
 
@@ -159,6 +163,11 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
    */
   private Map<MavenSettingsLocations, MavenSettings> settingsCacheMap = new ConcurrentHashMap<>();
 
+  private static final String DEFAULT_REMOTE_REPO_ID = "central"; //$NON-NLS-1$
+
+  private static final String DEFAULT_REMOTE_REPO_URL = "https://repo.maven.apache.org/maven2"; //$NON-NLS-1$
+
+
   @Override
   public String getLocalRepositoryPath() {
     String path = null;
@@ -167,10 +176,8 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
     } catch(CoreException ex) {
       // fall through
     }
-    if(path == null) {
-      path = RepositorySystem.defaultUserLocalRepository.getAbsolutePath();
-    }
-    return path;
+    File localRepository = path != null ? new File(path) : IMavenConstants.DEFAULT_USER_LOCAL_REPOSITORY;
+    return localRepository.getAbsolutePath();
   }
 
   /**
@@ -244,20 +251,6 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
    */
   public void releaseMojo(Object mojo, MojoExecution mojoExecution) throws CoreException {
     lookup(MavenPluginManager.class).releaseMojo(mojo, mojoExecution);
-  }
-
-  @Override
-  public ArtifactRepository getLocalRepository() throws CoreException {
-    try {
-      String localRepositoryPath = getLocalRepositoryPath();
-      if(localRepositoryPath != null) {
-        return lookup(RepositorySystem.class).createLocalRepository(new File(localRepositoryPath));
-      }
-      return lookup(RepositorySystem.class).createLocalRepository(RepositorySystem.defaultUserLocalRepository);
-    } catch(InvalidRepositoryException ex) {
-      // can't happen
-      throw new IllegalStateException(ex);
-    }
   }
 
   @Override
@@ -425,14 +418,19 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
 
   @Override
   public Artifact resolve(String groupId, String artifactId, String version, String type, String classifier,
-      List<ArtifactRepository> remoteRepositories, IProgressMonitor monitor) throws CoreException {
-    Artifact artifact = lookup(RepositorySystem.class).createArtifactWithClassifier(groupId, artifactId, version, type,
-        classifier);
-
+      List<RemoteRepository> remoteRepositories, IProgressMonitor monitor) throws CoreException {
+    Artifact artifact = createArtifact(groupId, artifactId, version, type, classifier);
     return resolve(artifact, remoteRepositories, monitor);
   }
 
-  public Artifact resolve(Artifact artifact, List<ArtifactRepository> remoteRepositories, IProgressMonitor monitor)
+  private Artifact createArtifact(String groupId, String artifactId, String version, String type, String classifier)
+      throws CoreException {
+    ArtifactHandler handler = lookup(ArtifactHandlerManager.class).getArtifactHandler(type);
+    VersionRange versionRange = version != null ? VersionRange.createFromVersion(version) : null;
+    return new DefaultArtifact(groupId, artifactId, versionRange, null, type, classifier, handler);
+  }
+
+  private Artifact resolve(Artifact artifact, List<RemoteRepository> remoteRepositories, IProgressMonitor monitor)
       throws CoreException {
     if(remoteRepositories == null) {
       try {
@@ -442,14 +440,14 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
         remoteRepositories = Collections.emptyList();
       }
     }
-    List<ArtifactRepository> repositories = remoteRepositories;
+    List<RemoteRepository> repositories = remoteRepositories;
 
     return getExecutionContext().execute((context, pm) -> {
       org.eclipse.aether.RepositorySystem repoSystem = lookup(org.eclipse.aether.RepositorySystem.class);
 
       ArtifactRequest request = new ArtifactRequest();
       request.setArtifact(RepositoryUtils.toArtifact(artifact));
-      request.setRepositories(RepositoryUtils.toRepos(repositories));
+      request.setRepositories(repositories);
 
       ArtifactResult result;
       try {
@@ -458,7 +456,7 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
         result = ex.getResults().get(0);
       }
 
-      setLastUpdated(context.getLocalRepository(), repositories, artifact);
+      setLastUpdated(context, repositories, artifact);
 
       if(result.isResolved()) {
         artifact.selectVersion(result.getArtifact().getVersion());
@@ -482,28 +480,47 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
     }, monitor);
   }
 
-  public Artifact resolvePluginArtifact(Plugin plugin, List<ArtifactRepository> remoteRepositories,
+  public Artifact resolvePluginArtifact(Plugin plugin, List<RemoteRepository> remoteRepositories,
       IProgressMonitor monitor) throws CoreException {
-    Artifact artifact = lookup(RepositorySystem.class).createPluginArtifact(plugin);
-    return resolve(artifact, remoteRepositories, monitor);
+    String version = plugin.getVersion();
+    if(version == null || version.isEmpty()) {
+      version = "RELEASE"; //$NON-NLS-1$
+    }
+    return resolve(plugin.getGroupId(), plugin.getArtifactId(), version, "maven-plugin", null, remoteRepositories, //$NON-NLS-1$
+        monitor);
   }
 
   @Override
-  public String getArtifactPath(ArtifactRepository repository, String groupId, String artifactId, String version,
-      String type, String classifier) throws CoreException {
-    Artifact artifact = lookup(RepositorySystem.class).createArtifactWithClassifier(groupId, artifactId, version, type,
-        classifier);
-    return repository.pathOf(artifact);
+  public String getArtifactPath(String groupId, String artifactId, String version, String type, String classifier)
+      throws CoreException {
+    return getArtifactPath(createArtifact(groupId, artifactId, version, type, classifier));
   }
 
-  void setLastUpdated(ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories,
-      Artifact artifact) throws CoreException {
+  /**
+   * Returns the path of the given artifact relative to the base directory of a repository with default layout.
+   */
+  private static String getArtifactPath(Artifact artifact) {
+    StringBuilder path = new StringBuilder(128);
+    path.append(basePathOf(artifact));
+    path.append(artifact.getArtifactId()).append('-').append(artifact.getVersion());
+    if(artifact.hasClassifier()) {
+      path.append('-').append(artifact.getClassifier());
+    }
+    String extension = artifact.getArtifactHandler().getExtension();
+    if(extension != null && !extension.isEmpty()) {
+      path.append('.').append(extension);
+    }
+    return path.toString();
+  }
 
+  private void setLastUpdated(IMavenExecutionContext context, List<RemoteRepository> remoteRepositories,
+      Artifact artifact) throws CoreException {
+    File localRepository = context.getExecutionRequest().getLocalRepositoryPath();
     Properties lastUpdated = loadLastUpdated(localRepository, artifact);
 
     String timestamp = Long.toString(System.currentTimeMillis());
 
-    for(ArtifactRepository repository : remoteRepositories) {
+    for(RemoteRepository repository : remoteRepositories) {
       lastUpdated.setProperty(getLastUpdatedKey(repository, artifact), timestamp);
     }
 
@@ -521,13 +538,12 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
    */
   @Override
   public boolean isUnavailable(String groupId, String artifactId, String version, String type, String classifier,
-      List<ArtifactRepository> remoteRepositories) throws CoreException {
-    Artifact artifact = lookup(RepositorySystem.class).createArtifactWithClassifier(groupId, artifactId, version, type,
-        classifier);
+      List<RemoteRepository> remoteRepositories) throws CoreException {
+    Artifact artifact = createArtifact(groupId, artifactId, version, type, classifier);
 
-    ArtifactRepository localRepository = getLocalRepository();
+    File localRepository = new File(getLocalRepositoryPath());
 
-    File artifactFile = new File(localRepository.getBasedir(), localRepository.pathOf(artifact));
+    File artifactFile = new File(localRepository, getArtifactPath(artifact));
 
     if(artifactFile.canRead()) {
       // artifact is available locally
@@ -542,7 +558,7 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
     // now is the hard part
     Properties lastUpdated = loadLastUpdated(localRepository, artifact);
 
-    for(ArtifactRepository repository : remoteRepositories) {
+    for(RemoteRepository repository : remoteRepositories) {
       String timestamp = lastUpdated.getProperty(getLastUpdatedKey(repository, artifact));
       if(timestamp == null) {
         // availability of the artifact from this repository has not been checked yet
@@ -554,13 +570,14 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
     return true;
   }
 
-  private String getLastUpdatedKey(ArtifactRepository repository, Artifact artifact) {
+  private String getLastUpdatedKey(RemoteRepository repository, Artifact artifact) throws CoreException {
     StringBuilder key = new StringBuilder();
 
     // repository part
     key.append(repository.getId());
     if(repository.getAuthentication() != null) {
-      key.append('|').append(repository.getAuthentication().getUsername());
+      Server server = getSettings().getServer(repository.getId());
+      key.append('|').append(server != null ? server.getUsername() : null);
     }
     key.append('|').append(repository.getUrl());
 
@@ -570,7 +587,7 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
     return key.toString();
   }
 
-  private Properties loadLastUpdated(ArtifactRepository localRepository, Artifact artifact) throws CoreException {
+  private static Properties loadLastUpdated(File localRepository, Artifact artifact) throws CoreException {
     Properties lastUpdated = new Properties();
     File lastUpdatedFile = getLastUpdatedFile(localRepository, artifact);
     try (BufferedInputStream is = new BufferedInputStream(new FileInputStream(lastUpdatedFile))) {
@@ -583,20 +600,20 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
     return lastUpdated;
   }
 
-  private File getLastUpdatedFile(ArtifactRepository localRepository, Artifact artifact) {
-    return new File(localRepository.getBasedir(), basePathOf(artifact) + "/m2e-lastUpdated.properties");
+  private static File getLastUpdatedFile(File localRepository, Artifact artifact) {
+    return new File(localRepository, basePathOf(artifact) + "/m2e-lastUpdated.properties");
   }
 
   private static final char PATH_SEPARATOR = '/';
 
   private static final char GROUP_SEPARATOR = '.';
 
-  private String basePathOf(Artifact artifact) {
+  private static String basePathOf(Artifact artifact) {
     return formatAsDirectory(artifact.getGroupId()) + PATH_SEPARATOR + artifact.getArtifactId() + PATH_SEPARATOR
         + artifact.getBaseVersion() + PATH_SEPARATOR;
   }
 
-  private String formatAsDirectory(String directory) {
+  private static String formatAsDirectory(String directory) {
     return directory.replace(GROUP_SEPARATOR, PATH_SEPARATOR);
   }
 
@@ -672,89 +689,75 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
   }
 
   @Override
-  public ArtifactRepository createArtifactRepository(String id, String url) throws CoreException {
-    Repository repository = new Repository();
-    repository.setId(id);
-    repository.setUrl(url);
-    repository.setLayout("default"); //$NON-NLS-1$
-
-    ArtifactRepository repo;
+  public RemoteRepository createArtifactRepository(String id, String url) throws CoreException {
+    Repository modelRepository = new Repository();
+    modelRepository.setId(id);
+    modelRepository.setUrl(url);
+    RemoteRepository repository;
     try {
-      repo = lookup(RepositorySystem.class).buildArtifactRepository(repository);
-      List<ArtifactRepository> repos = new ArrayList<>(Arrays.asList(repo));
-      injectSettings(repos);
-    } catch(InvalidRepositoryException ex) {
+      repository = RemoteRepositories.toRemoteRepository(modelRepository);
+    } catch(IllegalArgumentException ex) {
       throw new CoreException(Status.error(Messages.MavenImpl_error_create_repo, ex));
     }
-    return repo;
+    return injectSettings(List.of(repository)).get(0);
   }
 
   @Override
-  public List<ArtifactRepository> getArtifactRepositories() throws CoreException {
+  public List<RemoteRepository> getArtifactRepositories() throws CoreException {
     return getArtifactRepositories(true);
   }
 
   @Override
-  public List<ArtifactRepository> getArtifactRepositories(boolean injectSettings) throws CoreException {
-    List<ArtifactRepository> repositories = new ArrayList<>();
+  public List<RemoteRepository> getArtifactRepositories(boolean injectSettings) throws CoreException {
+    List<RemoteRepository> repositories = new ArrayList<>();
     for(Profile profile : getActiveProfiles()) {
       addArtifactRepositories(repositories, profile.getRepositories());
     }
-
-    addDefaultRepository(repositories);
-
-    if(injectSettings) {
-      injectSettings(repositories);
-    }
-
-    return removeDuplicateRepositories(repositories);
+    return completeRepositories(repositories, injectSettings);
   }
 
-  private List<ArtifactRepository> removeDuplicateRepositories(List<ArtifactRepository> repositories) {
-    List<ArtifactRepository> result = new ArrayList<>();
+  private List<RemoteRepository> completeRepositories(List<RemoteRepository> repositories, boolean injectSettings)
+      throws CoreException {
+    if(repositories.stream().noneMatch(r -> DEFAULT_REMOTE_REPO_ID.equals(r.getId()))) {
+      repositories.add(0, new RemoteRepository.Builder(DEFAULT_REMOTE_REPO_ID, RemoteRepositories.DEFAULT_LAYOUT,
+          DEFAULT_REMOTE_REPO_URL).setSnapshotPolicy(new RepositoryPolicy(false, RepositoryPolicy.UPDATE_POLICY_DAILY,
+              RepositoryPolicy.CHECKSUM_POLICY_WARN)).build());
+    }
+    List<RemoteRepository> result = removeDuplicateRepositories(repositories);
+    return injectSettings ? injectSettings(result) : result;
+  }
 
+  private static List<RemoteRepository> removeDuplicateRepositories(List<RemoteRepository> repositories) {
+    List<RemoteRepository> result = new ArrayList<>();
     Set<String> keys = new HashSet<>();
-    for(ArtifactRepository repository : repositories) {
-      StringBuilder key = new StringBuilder();
-      if(repository.getId() != null) {
-        key.append(repository.getId());
-      }
-      key.append(':').append(repository.getUrl()).append(':');
-      if(repository.getAuthentication() != null && repository.getAuthentication().getUsername() != null) {
-        key.append(repository.getAuthentication().getUsername());
-      }
-      if(keys.add(key.toString())) {
+    for(RemoteRepository repository : repositories) {
+      if(keys.add(repository.getId() + ':' + repository.getUrl())) {
         result.add(repository);
       }
     }
     return result;
   }
 
-  private void injectSettings(List<ArtifactRepository> repositories) throws CoreException {
-    Settings setting = getSettings();
-    RepositorySystem repositorySystem = lookup(RepositorySystem.class);
-    repositorySystem.injectMirror(repositories, getMirrors());
-    repositorySystem.injectProxy(repositories, setting.getProxies());
-    repositorySystem.injectAuthentication(repositories, setting.getServers());
-  }
-
-  private void addDefaultRepository(List<ArtifactRepository> repositories) throws CoreException {
-    if(repositories.stream().noneMatch(r -> RepositorySystem.DEFAULT_REMOTE_REPO_ID.equals(r.getId()))) {
+  /**
+   * Applies the mirrors, proxies and authentication configured in the settings.xml to the given repositories.
+   */
+  private List<RemoteRepository> injectSettings(List<RemoteRepository> repositories) throws CoreException {
+    return getExecutionContext().execute((context, monitor) -> {
       try {
-        repositories.add(0, lookup(RepositorySystem.class).createDefaultRemoteRepository());
-      } catch(InvalidRepositoryException ex) {
-        log.error("Unexpected exception", ex);
+        return lookup(org.eclipse.aether.RepositorySystem.class)
+            .newResolutionRepositories(context.getRepositorySession(), repositories);
+      } catch(IllegalArgumentException ex) {
+        throw new CoreException(Status.error(Messages.MavenImpl_error_read_settings, ex));
       }
-    }
+    }, null);
   }
 
-  private void addArtifactRepositories(List<ArtifactRepository> artifactRepositories, List<Repository> repositories)
-      throws CoreException {
+  private static void addArtifactRepositories(List<RemoteRepository> artifactRepositories,
+      List<Repository> repositories) throws CoreException {
     for(Repository repository : repositories) {
       try {
-        ArtifactRepository artifactRepository = lookup(RepositorySystem.class).buildArtifactRepository(repository);
-        artifactRepositories.add(artifactRepository);
-      } catch(InvalidRepositoryException ex) {
+        artifactRepositories.add(RemoteRepositories.toRemoteRepository(repository));
+      } catch(IllegalArgumentException ex) {
         throw new CoreException(Status.error(Messages.MavenImpl_error_read_settings, ex));
       }
     }
@@ -775,29 +778,30 @@ public class MavenImpl implements IMaven, IMavenConfigurationChangeListener {
   }
 
   @Override
-  public List<ArtifactRepository> getPluginArtifactRepositories() throws CoreException {
+  public List<RemoteRepository> getPluginArtifactRepositories() throws CoreException {
     return getPluginArtifactRepositories(true);
   }
 
   @Override
-  public List<ArtifactRepository> getPluginArtifactRepositories(boolean injectSettings) throws CoreException {
-    List<ArtifactRepository> repositories = new ArrayList<>();
+  public List<RemoteRepository> getPluginArtifactRepositories(boolean injectSettings) throws CoreException {
+    List<RemoteRepository> repositories = new ArrayList<>();
     for(Profile profile : getActiveProfiles()) {
       addArtifactRepositories(repositories, profile.getPluginRepositories());
     }
-    addDefaultRepository(repositories);
-
-    if(injectSettings) {
-      injectSettings(repositories);
-    }
-
-    return removeDuplicateRepositories(repositories);
+    return completeRepositories(repositories, injectSettings);
   }
 
   @Override
-  public Mirror getMirror(ArtifactRepository repo) throws CoreException {
-    return getExecutionContext()
-        .execute((c, m) -> lookup(RepositorySystem.class).getMirror(repo, c.getExecutionRequest().getMirrors()), null);
+  public Mirror getMirror(RemoteRepository repo) throws CoreException {
+    return getExecutionContext().execute((context, monitor) -> {
+      MirrorSelector mirrorSelector = context.getRepositorySession().getMirrorSelector();
+      RemoteRepository mirror = mirrorSelector != null ? mirrorSelector.getMirror(repo) : null;
+      if(mirror == null) {
+        return null;
+      }
+      return context.getExecutionRequest().getMirrors().stream().filter(m -> mirror.getId().equals(m.getId()))
+          .findFirst().orElse(null);
+    }, null);
   }
 
   @Override

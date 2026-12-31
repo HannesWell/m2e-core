@@ -28,10 +28,10 @@ import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Server;
 import org.apache.maven.settings.Settings;
@@ -255,11 +255,11 @@ public class RepositoryRegistry implements IRepositoryRegistry, IMavenProjectCha
     }
 
     // repositories from settings.xml
-    ArrayList<ArtifactRepository> repos = new ArrayList<>();
+    List<RemoteRepository> repos = new ArrayList<>();
     repos.addAll(maven.getArtifactRepositories(false));
     repos.addAll(maven.getPluginArtifactRepositories(false));
 
-    for(ArtifactRepository repo : repos) {
+    for(RemoteRepository repo : repos) {
       Mirror mirror = maven.getMirror(repo);
       AuthenticationInfo auth = getAuthenticationInfo(settings, repo.getId());
       RepositoryInfo repository = new RepositoryInfo(repo.getId(), repo.getUrl(), SCOPE_SETTINGS, auth);

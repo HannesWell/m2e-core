@@ -19,6 +19,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.filesystem.EFS;
 import org.eclipse.core.filesystem.IFileStore;
 import org.eclipse.core.resources.IFile;
@@ -54,7 +55,6 @@ import org.eclipse.ui.ide.FileStoreEditorInput;
 import org.eclipse.ui.part.FileEditorInput;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.project.MavenProject;
 
 import org.eclipse.m2e.core.MavenPlugin;
@@ -167,9 +167,9 @@ public class OpenPomAction extends ActionDelegate implements IWorkbenchWindowAct
 
         IMaven maven = MavenPlugin.getMaven();
 
-        List<ArtifactRepository> artifactRepositories;
+        List<RemoteRepository> artifactRepositories;
         if(project != null) {
-          artifactRepositories = project.getRemoteArtifactRepositories();
+          artifactRepositories = project.getRemoteProjectRepositories();
         } else {
           artifactRepositories = maven.getArtifactRepositories();
         }

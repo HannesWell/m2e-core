@@ -19,6 +19,20 @@ In case the execution of the Maven build for pomless/polyglot projects is not de
 it's recommended to remove the m2e nature and builder from these projects
 or to disable the execution of undesired Maven plugin goals through corresponding lifecycle mappings.
 
+### Replaced deprecated Maven repository types in the m2e API
+
+The m2e API no longer uses the deprecated types `org.apache.maven.artifact.repository.ArtifactRepository`, `ArtifactRepositoryPolicy`, `MavenArtifactRepository`
+and `org.apache.maven.repository.RepositorySystem` of Maven 3. Instead, it uses the corresponding types of the Maven Resolver API, which are also supported by Maven 4.
+This includes the following incompatible changes:
+
+- `IMaven.resolve()`, `IMaven.isUnavailable()`, `IMaven.getArtifactRepositories()`, `IMaven.getPluginArtifactRepositories()`, `IMaven.createArtifactRepository()`
+  and `IMaven.getMirror()` now use `org.eclipse.aether.repository.RemoteRepository` instead of `ArtifactRepository`.
+  Remote repositories of a `MavenProject` can be obtained via `MavenProject.getRemoteProjectRepositories()` or `getRemotePluginRepositories()`.
+- `IMaven.getLocalRepository()` and `IMavenExecutionContext.getLocalRepository()` were removed.
+  Use `IMaven.getLocalRepositoryPath()`, which now always returns an absolute path,
+  or `IMavenExecutionContext.getExecutionRequest().getLocalRepositoryPath()` instead.
+- `IMaven.getArtifactPath()` no longer has an `ArtifactRepository` parameter and always returns the path relative to the local repository's base directory.
+
 ## 2.12.1
 
 * 📅 Release Date: 02th December 2026

@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
@@ -70,7 +70,7 @@ public class ClasspathConfigurator extends AbstractJavaProjectConfigurator {
     String type = projectNode.get(BinaryProjectPlugin.P_TYPE, "jar");
     String classifier = projectNode.get(BinaryProjectPlugin.P_CLASSIFIER, (String) null);
 
-    List<ArtifactRepository> repositories = null; // TODO store in project preferences
+    List<RemoteRepository> repositories = null; // TODO store in project preferences
 
     Artifact jar = maven.resolve(groupId, artifactId, version, type, classifier, repositories, monitor);
     String jarLocation = jar.getFile().getAbsolutePath();
